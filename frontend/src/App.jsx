@@ -1312,6 +1312,44 @@ function App() {
         );
     }, [dashboards]);
 
+    /* LOAD DASHBOARDS FROM DATABASE */
+
+    useEffect(() => {
+        if (!token) return;
+
+        let cancelled = false;
+
+        async function loadSavedDashboards() {
+            try {
+                const response = await apiFetch(
+                    `${API_URL}/api/saved-dashboards`
+                );
+
+                if (!response.ok) {
+                    throw new Error("Unable to load saved dashboards.");
+                }
+
+                const savedDashboards = await response.json();
+
+                if (!cancelled && Array.isArray(savedDashboards)) {
+                    setDashboards(savedDashboards);
+                    console.log(
+                        "Dashboards loaded from database:",
+                        savedDashboards.length
+                    );
+                }
+            } catch (error) {
+                console.error("Dashboard database loading failed:", error);
+            }
+        }
+
+        loadSavedDashboards();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [token]);
+
     const filteredDashboards = useMemo(() => {
         return dashboards.filter((item) =>
             `${item.name} ${item.description || ""}`
@@ -1514,7 +1552,8 @@ function App() {
        SAVE DASHBOARD
     ===================================================== */
 
-    function saveDashboard() {
+
+    async function saveDashboard() {
         if (!selectedDashboard) return;
 
         const saved = {
@@ -1522,24 +1561,52 @@ function App() {
             updatedAt: new Date().toISOString(),
         };
 
-        setDashboards((current) => {
-            const exists = current.some(
-                (item) => item.id === saved.id
+        try {
+            const response = await apiFetch(
+                `${API_URL}/api/saved-dashboards`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify(saved),
+                }
             );
 
-            if (exists) {
-                return current.map((item) =>
-                    item.id === saved.id ? saved : item
-                );
+            if (!response.ok) {
+                const errorText = await response.text();
+                throw new Error(errorText || "Database save failed.");
             }
 
-            return [saved, ...current];
-        });
+            const savedFromDatabase = await response.json();
 
-        setSelectedDashboard(saved);
-        setDashboardError("");
-        setActivePage("Dashboard");
+            setDashboards((current) => {
+                const exists = current.some(
+                    (item) => item.id === savedFromDatabase.id
+                );
+
+                if (exists) {
+                    return current.map((item) =>
+                        item.id === savedFromDatabase.id
+                            ? savedFromDatabase
+                            : item
+                    );
+                }
+
+                return [savedFromDatabase, ...current];
+            });
+
+            setSelectedDashboard(savedFromDatabase);
+            setDashboardError("");
+            setActivePage("Dashboard");
+
+            console.log("Dashboard saved to database:", savedFromDatabase.name);
+        } catch (error) {
+            console.error("Dashboard save failed:", error);
+            setDashboardError(error.message || "Unable to save dashboard.");
+        }
     }
+
 
     /* =====================================================
        DASHBOARD SHARING
