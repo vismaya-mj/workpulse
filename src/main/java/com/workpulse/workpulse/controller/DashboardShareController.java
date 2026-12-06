@@ -4,15 +4,16 @@ package com.workpulse.workpulse.controller;
 import com.workpulse.workpulse.entity.DashboardShare;
 import com.workpulse.workpulse.service.DashboardShareService;
 import org.springframework.web.bind.annotation.*;
-
+import org.springframework.beans.factory.annotation.Value;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/dashboard-shares")
-@CrossOrigin(origins = "http://localhost:5173")
 public class DashboardShareController {
 
     private final DashboardShareService shareService;
+    @Value("${workpulse.frontend.url:http://localhost:5173}")
+    private String frontendUrl;
 
     public DashboardShareController(DashboardShareService shareService) {
         this.shareService = shareService;
@@ -55,7 +56,7 @@ public class DashboardShareController {
         return Map.of(
                 "token", share.getToken(),
                 "shareUrl",
-                "http://localhost:5173/shared-dashboard/" + share.getToken(),
+                frontendUrl + "/shared-dashboard/" + share.getToken(),
                 "expiresAt", share.getExpiresAt().toString()
         );
     }

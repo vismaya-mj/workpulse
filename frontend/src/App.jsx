@@ -7,6 +7,7 @@ import { sql, MySQL } from "@codemirror/lang-sql";
 import { oneDark } from "@codemirror/theme-one-dark";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
+import AdminLogin from "./AdminLogin.jsx";
 
 import {
     ResponsiveContainer,
@@ -27,9 +28,28 @@ import {
 /* =========================================================
    CONFIGURATION
 ========================================================= */
+
 const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
+const TOKEN_STORAGE_KEY = "workpulseAdminToken";
 const STORAGE_KEY = "workpulseDashboards";
 const HISTORY_STORAGE_KEY = "workpulseQueryHistory";
+
+async function apiFetch(url, options = {}) {
+    const token = localStorage.getItem(TOKEN_STORAGE_KEY);
+
+    const headers = {
+        ...options.headers,
+    };
+
+    if (token) {
+        headers.Authorization = `Bearer ${token}`;
+    }
+
+    return fetch(url, {
+        ...options,
+        headers,
+    });
+}
 
 const CHART_COLORS = [
     "#6366f1",
@@ -476,7 +496,7 @@ function SQLQueryExplorer() {
         setMessage("");
 
         try {
-            const response = await fetch(
+            const response = await apiFetch(
                 `${API_URL}/api/ai/generate-sql`,
                 {
                     method: "POST",
@@ -534,7 +554,7 @@ function SQLQueryExplorer() {
         setMessage("");
 
         try {
-            const response = await fetch(
+            const response = await apiFetch(
                 `${API_URL}/api/sql/execute`,
                 {
                     method: "POST",
@@ -807,7 +827,7 @@ function DataSourcesPage() {
         setError("");
 
         try {
-            const response = await fetch(`${API_URL}/api/datasources`);
+            const response = await apiFetch(`${API_URL}/api/datasources`);
 
             if (!response.ok) {
                 throw new Error("Unable to load data sources.");
@@ -858,7 +878,7 @@ function DataSourcesPage() {
         setError("");
 
         try {
-            const response = await fetch(
+            const response = await apiFetch(
                 `${API_URL}/api/datasources/test`,
                 {
                     method: "POST",
@@ -900,7 +920,7 @@ function DataSourcesPage() {
         setError("");
 
         try {
-            const response = await fetch(`${API_URL}/api/datasources`, {
+            const response = await apiFetch(`${API_URL}/api/datasources`, {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
@@ -944,7 +964,7 @@ function DataSourcesPage() {
         setMessage("");
 
         try {
-            const response = await fetch(
+            const response = await apiFetch(
                 `${API_URL}/api/datasources/${id}`,
                 { method: "DELETE" }
             );
@@ -1189,6 +1209,23 @@ function DataSourcesPage() {
 ========================================================= */
 
 function App() {
+    const [token, setToken] = useState(
+        () => localStorage.getItem(TOKEN_STORAGE_KEY)
+    );
+
+    function handleLogin(loginToken) {
+        localStorage.setItem(TOKEN_STORAGE_KEY, loginToken);
+        setToken(loginToken);
+    }
+
+    function handleLogout() {
+        localStorage.removeItem(TOKEN_STORAGE_KEY);
+        setToken(null);
+        setSelectedDashboard(null);
+        setShowShareModal(false);
+        setActivePage("Dashboard Overview");
+    }
+
     const [activePage, setActivePage] = useState("Dashboard Overview");
 
     /* THEME STATE */
@@ -1360,7 +1397,7 @@ function App() {
         setPanelError("");
 
         try {
-            const response = await fetch(
+            const response = await apiFetch(
                 `${API_URL}/api/sql/execute`,
                 {
                     method: "POST",
@@ -1518,7 +1555,7 @@ function App() {
         setShareToken("");
 
         try {
-            const response = await fetch(
+            const response = await apiFetch(
                 `${API_URL}/api/dashboard-shares`,
                 {
                     method: "POST",
@@ -1584,7 +1621,7 @@ function App() {
         setShareMessage("");
 
         try {
-            const response = await fetch(
+            const response = await apiFetch(
                 `${API_URL}/api/dashboard-shares/${shareToken}`,
                 { method: "DELETE" }
             );
@@ -2263,6 +2300,10 @@ function App() {
        APPLICATION LAYOUT
     ===================================================== */
 
+    if (!token) {
+        return <AdminLogin onLogin={handleLogin} />;
+    }
+
     return (
         <div className="app-layout">
             <aside className="sidebar">
@@ -2376,7 +2417,13 @@ function App() {
                             : activePage}
                     </div>
 
-                    <div className="user-avatar">K</div>
+                    <button
+                        type="button"
+                        className="secondary-button"
+                        onClick={handleLogout}
+                    >
+                        Log out
+                    </button>
                 </header>
 
                 {activePage === "Dashboard Overview" &&
